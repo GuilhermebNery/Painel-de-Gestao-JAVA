@@ -79,11 +79,19 @@ docker compose up -d
 
 O arquivo `docker-compose.yml` sobe um container `mysql:8.0` na porta `3306` com banco `oxynhub_db`, usuário `oxynhub` e senha `oxynhub123` (customizáveis via variáveis de ambiente).
 
-### 2. Rodando localmente sem Docker (MySQL já instalado)
+### 2. Rodando sem MySQL (Profile `h2` em memória)
+
+Para testar ou demonstrar o projeto rapidamente sem Docker/MySQL instalados, utilize o profile `h2` (que sobe um banco H2 em memória populado com [`src/main/resources/data-h2.sql`](src/main/resources/data-h2.sql) e habilita o console em `/h2-console`):
+
+```powershell
+.\mvnw.cmd spring-boot:run -Dspring-boot.run.profiles=h2
+```
+
+### 3. Rodando localmente com MySQL já instalado
 
 Crie o banco `oxynhub_db` (ou deixe `createDatabaseIfNotExist=true` criá-lo) e ajuste as credenciais pelas variáveis `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` e `DB_PASSWORD` ou diretamente em `application.properties`.
 
-### 3. Executando a aplicação
+### 4. Executando a aplicação (MySQL)
 
 No Windows (usando o Maven Wrapper incluso):
 
