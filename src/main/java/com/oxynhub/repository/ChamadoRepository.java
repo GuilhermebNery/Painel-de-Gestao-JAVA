@@ -33,4 +33,12 @@ public interface ChamadoRepository extends JpaRepository<Chamado, Long> {
             StatusChamado status,
             LocalDateTime limite
     );
+
+    @Query("SELECT c.status, COUNT(c) FROM Chamado c GROUP BY c.status")
+    List<Object[]> contarChamadosPorStatus();
+
+    @Query("SELECT c.categoria.nome, COUNT(c) FROM Chamado c GROUP BY c.categoria.nome ORDER BY COUNT(c) DESC")
+    List<Object[]> contarChamadosPorCategoria();
+
+    long countByAtrasadoTrue();
 }

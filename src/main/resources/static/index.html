@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OxynHub — Painel de Gestão de Chamados</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+
+    <!-- Header -->
+    <header class="bg-slate-900 text-white shadow-md">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div>
+                <h1 class="text-2xl font-bold tracking-tight">OxynHub</h1>
+                <p class="text-slate-300 text-sm">Painel de Gestão e Integração de Chamados Internos</p>
+            </div>
+            <div class="flex items-center gap-3">
+                <a href="/swagger-ui.html" target="_blank"
+                   class="px-3 py-2 text-sm font-medium rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 transition">
+                    Swagger API
+                </a>
+                <button id="btnNovoChamado"
+                        class="px-4 py-2 text-sm font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white shadow transition">
+                    + Novo Chamado
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+        <!-- Alerta / Toast -->
+        <div id="alertBox" class="hidden rounded-lg p-4 text-sm font-medium border"></div>
+
+        <!-- KPIs -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+                <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total de Chamados</p>
+                <p id="kpiTotal" class="mt-2 text-3xl font-bold text-slate-900">0</p>
+            </div>
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+                <p class="text-xs font-semibold uppercase tracking-wider text-amber-600">Em Andamento</p>
+                <p id="kpiEmAndamento" class="mt-2 text-3xl font-bold text-amber-600">0</p>
+            </div>
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+                <p class="text-xs font-semibold uppercase tracking-wider text-emerald-600">Concluídos</p>
+                <p id="kpiConcluidos" class="mt-2 text-3xl font-bold text-emerald-600">0</p>
+            </div>
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+                <p class="text-xs font-semibold uppercase tracking-wider text-rose-600">Atrasados</p>
+                <p id="kpiAtrasados" class="mt-2 text-3xl font-bold text-rose-600">0</p>
+            </div>
+        </section>
+
+        <!-- Gráficos -->
+        <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+                <h2 class="text-base font-semibold text-slate-800 mb-4">Chamados por Status</h2>
+                <div class="h-64 flex items-center justify-center">
+                    <canvas id="chartStatus"></canvas>
+                </div>
+            </div>
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+                <h2 class="text-base font-semibold text-slate-800 mb-4">Chamados por Categoria</h2>
+                <div class="h-64">
+                    <canvas id="chartCategoria"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <!-- Filtros e Tabela -->
+        <section class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="p-6 border-b border-slate-200 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                <h2 class="text-lg font-semibold text-slate-800">Chamados Registrados</h2>
+                <div class="flex flex-wrap items-center gap-3">
+                    <select id="filtroStatus" class="rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white">
+                        <option value="">Todos os Status</option>
+                        <option value="ABERTO">Aberto</option>
+                        <option value="EM_ANDAMENTO">Em Andamento</option>
+                        <option value="CONCLUIDO">Concluído</option>
+                        <option value="CANCELADO">Cancelado</option>
+                    </select>
+                    <select id="filtroPrioridade" class="rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white">
+                        <option value="">Todas as Prioridades</option>
+                        <option value="BAIXA">Baixa</option>
+                        <option value="MEDIA">Média</option>
+                        <option value="ALTA">Alta</option>
+                        <option value="CRITICA">Crítica</option>
+                    </select>
+                    <button id="btnAtualizar"
+                            class="px-3 py-2 text-sm font-medium rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+                        Atualizar
+                    </button>
+                </div>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-slate-200 text-sm">
+                    <thead class="bg-slate-50 text-slate-600 text-left">
+                        <tr>
+                            <th class="px-6 py-3 font-semibold">#</th>
+                            <th class="px-6 py-3 font-semibold">Título / Localização</th>
+                            <th class="px-6 py-3 font-semibold">Categoria</th>
+                            <th class="px-6 py-3 font-semibold">Responsável</th>
+                            <th class="px-6 py-3 font-semibold">Prioridade</th>
+                            <th class="px-6 py-3 font-semibold">Status</th>
+                            <th class="px-6 py-3 font-semibold text-right">Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tabelaChamados" class="divide-y divide-slate-100 bg-white">
+                        <tr>
+                            <td colspan="7" class="px-6 py-8 text-center text-slate-400">Carregando chamados...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <!-- Modal Novo Chamado -->
+    <div id="modalNovoChamado" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-xl shadow-xl max-w-lg w-full p-6 space-y-4">
+            <div class="flex items-center justify-between border-b pb-3">
+                <h3 class="text-lg font-semibold text-slate-900">Novo Chamado</h3>
+                <button type="button" onclick="fecharModal('modalNovoChamado')" class="text-slate-400 hover:text-slate-600 text-xl">&times;</button>
+            </div>
+            <form id="formNovoChamado" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Título *</label>
+                    <input type="text" id="novoTitulo" required maxlength="150"
+                           class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Descrição *</label>
+                    <textarea id="novoDescricao" required rows="3"
+                              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"></textarea>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">Prioridade *</label>
+                        <select id="novoPrioridade" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white">
+                            <option value="BAIXA">Baixa</option>
+                            <option value="MEDIA" selected>Média</option>
+                            <option value="ALTA">Alta</option>
+                            <option value="CRITICA">Crítica</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">Categoria *</label>
+                        <select id="novoCategoria" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"></select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">Responsável</label>
+                        <select id="novoResponsavel" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white">
+                            <option value="">Não atribuído</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">CEP</label>
+                        <input type="text" id="novoCep" placeholder="01310100" maxlength="9"
+                               class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                    </div>
+                    <div class="sm:col-span-2">
+                        <button type="button" id="btnBuscarCep"
+                                class="px-3 py-2 text-sm font-medium rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+                            Buscar Endereço (ViaCEP)
+                        </button>
+                    </div>
+                </div>
+                <p id="cepFeedback" class="hidden text-xs"></p>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Endereço Completo</label>
+                    <input type="text" id="novoEndereco" maxlength="255" placeholder="Preenchido automaticamente pelo CEP ou manualmente"
+                           class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                </div>
+                <div class="flex justify-end gap-3 pt-2">
+                    <button type="button" onclick="fecharModal('modalNovoChamado')"
+                            class="px-4 py-2 text-sm rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50">
+                        Cancelar
+                    </button>
+                    <button type="submit"
+                            class="px-4 py-2 text-sm font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white">
+                        Salvar Chamado
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Alterar Status -->
+    <div id="modalStatus" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-6 space-y-4">
+            <div class="flex items-center justify-between border-b pb-3">
+                <h3 class="text-lg font-semibold text-slate-900">Alterar Status do Chamado</h3>
+                <button type="button" onclick="fecharModal('modalStatus')" class="text-slate-400 hover:text-slate-600 text-xl">&times;</button>
+            </div>
+            <form id="formAlterarStatus" class="space-y-4">
+                <input type="hidden" id="statusChamadoId">
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Novo Status *</label>
+                    <select id="novoStatusSelect" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white">
+                        <option value="ABERTO">Aberto</option>
+                        <option value="EM_ANDAMENTO">Em Andamento</option>
+                        <option value="CONCLUIDO">Concluído</option>
+                        <option value="CANCELADO">Cancelado</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Observação</label>
+                    <textarea id="statusObservacao" rows="3" maxlength="500" placeholder="Motivo ou detalhe da atualização"
+                              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"></textarea>
+                </div>
+                <div class="flex justify-end gap-3 pt-2">
+                    <button type="button" onclick="fecharModal('modalStatus')"
+                            class="px-4 py-2 text-sm rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50">
+                        Cancelar
+                    </button>
+                    <button type="submit"
+                            class="px-4 py-2 text-sm font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white">
+                        Confirmar Alteração
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Histórico -->
+    <div id="modalHistorico" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-xl shadow-xl max-w-xl w-full p-6 space-y-4">
+            <div class="flex items-center justify-between border-b pb-3">
+                <h3 id="historicoTitulo" class="text-lg font-semibold text-slate-900">Histórico do Chamado</h3>
+                <button type="button" onclick="fecharModal('modalHistorico')" class="text-slate-400 hover:text-slate-600 text-xl">&times;</button>
+            </div>
+            <div id="historicoConteudo" class="space-y-3 max-h-96 overflow-y-auto text-sm"></div>
+            <div class="flex justify-end pt-2">
+                <button type="button" onclick="fecharModal('modalHistorico')"
+                        class="px-4 py-2 text-sm rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700">
+                    Fechar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/app.js"></script>
+</body>
+</html>
