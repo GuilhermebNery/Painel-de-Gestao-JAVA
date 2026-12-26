@@ -1,10 +1,12 @@
 package com.oxynhub.service;
 
+import com.oxynhub.client.ViaCepClient;
 import com.oxynhub.dto.ChamadoCreateRequest;
 import com.oxynhub.dto.ChamadoDetalheResponse;
 import com.oxynhub.dto.ChamadoResponse;
 import com.oxynhub.dto.ChamadoStatusUpdateRequest;
 import com.oxynhub.dto.ChamadoUpdateRequest;
+import com.oxynhub.dto.EnderecoCepResponse;
 import com.oxynhub.exception.RecursoNaoEncontradoException;
 import com.oxynhub.exception.RegraDeNegocioException;
 import com.oxynhub.model.Categoria;
@@ -29,17 +31,20 @@ public class ChamadoService {
     private final CategoriaRepository categoriaRepository;
     private final UsuarioRepository usuarioRepository;
     private final HistoricoStatusRepository historicoStatusRepository;
+    private final ViaCepClient viaCepClient;
 
     public ChamadoService(
             ChamadoRepository chamadoRepository,
             CategoriaRepository categoriaRepository,
             UsuarioRepository usuarioRepository,
-            HistoricoStatusRepository historicoStatusRepository
+            HistoricoStatusRepository historicoStatusRepository,
+            ViaCepClient viaCepClient
     ) {
         this.chamadoRepository = chamadoRepository;
         this.categoriaRepository = categoriaRepository;
         this.usuarioRepository = usuarioRepository;
         this.historicoStatusRepository = historicoStatusRepository;
+        this.viaCepClient = viaCepClient;
     }
 
     @Transactional
@@ -52,8 +57,9 @@ public class ChamadoService {
         chamado.setDescricao(request.descricao().trim());
         chamado.setStatus(StatusChamado.ABERTO);
         chamado.setPrioridade(request.prioridade());
-        chamado.setCep(normalizarCep(request.cep()));
-        chamado.setEnderecoCompleto(request.enderecoCompleto());
+        String cepNormalizado = normalizarCep(request.cep());
+        chamado.setCep(cepNormalizado);
+        String avisoIntegracao = preencherEnderecoViaCep(chamado, cepNormalizado, request.enderecoCompleto());
         chamado.setAtrasado(false);
         chamado.setCategoria(categoria);
         chamado.setResponsavel(responsavel);
@@ -68,7 +74,7 @@ public class ChamadoService {
         );
         historicoStatusRepository.save(historicoInicial);
 
-        return ChamadoResponse.fromEntity(salvo);
+        return ChamadoResponse.fromEntity(salvo, avisoIntegracao);
     }
 
     @Transactional(readOnly = true)
@@ -96,13 +102,14 @@ public class ChamadoService {
         chamado.setTitulo(request.titulo().trim());
         chamado.setDescricao(request.descricao().trim());
         chamado.setPrioridade(request.prioridade());
-        chamado.setCep(normalizarCep(request.cep()));
-        chamado.setEnderecoCompleto(request.enderecoCompleto());
+        String cepNormalizado = normalizarCep(request.cep());
+        chamado.setCep(cepNormalizado);
+        String avisoIntegracao = preencherEnderecoViaCep(chamado, cepNormalizado, request.enderecoCompleto());
         chamado.setCategoria(categoria);
         chamado.setResponsavel(responsavel);
 
         Chamado atualizado = chamadoRepository.save(chamado);
-        return ChamadoResponse.fromEntity(atualizado);
+        return ChamadoResponse.fromEntity(atualizado, avisoIntegracao);
     }
 
     @Transactional
@@ -172,5 +179,23 @@ public class ChamadoService {
             return null;
         }
         return cep.replaceAll("\\D", "");
+    }
+
+    private String preencherEnderecoViaCep(Chamado chamado, String cepNormalizado, String enderecoInformado) {
+        if (enderecoInformado != null && !enderecoInformado.isBlank()) {
+            chamado.setEnderecoCompleto(enderecoInformado.trim());
+            return null;
+        }
+        if (cepNormalizado == null || viaCepClient == null) {
+            chamado.setEnderecoCompleto(null);
+            return null;
+        }
+        EnderecoCepResponse resultado = viaCepClient.buscarEnderecoPorCep(cepNormalizado);
+        if (resultado.encontrado()) {
+            chamado.setEnderecoCompleto(resultado.enderecoCompleto());
+            return null;
+        }
+        chamado.setEnderecoCompleto(null);
+        return resultado.aviso();
     }
 }
